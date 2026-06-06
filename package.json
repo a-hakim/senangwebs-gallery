@@ -1,6 +1,6 @@
 {
   "name": "senangwebs-gallery",
-  "version": "1.3.10",
+  "version": "1.3.11",
   "description": "Modern & responsive modal image (lightbox) library.",
   "main": "index.js",
   "directories": {

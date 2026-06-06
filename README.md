@@ -15,8 +15,10 @@ SenangWebs Gallery (SWG) is a lightweight JavaScript library that provides a mod
 - Responsive modal gallery with smooth transitions
 - Support for image captions
 - Keyboard navigation support (arrow keys and escape)
+- Accessible dialog semantics, named controls, and focus management
 - Counter display option for tracking image position
 - Touch-friendly navigation controls
+- Reduced-motion support
 - Customizable via data attributes
 - No external dependencies
 - Efficient performance
@@ -91,9 +93,11 @@ Configure your gallery using these data attributes:
 ### Navigation
 
 - **Keyboard Controls:**
+  - Enter/Space: Open a focused gallery item
   - Left Arrow: Previous image
   - Right Arrow: Next image
   - Escape: Close modal
+  - Tab/Shift+Tab: Move between modal controls
 - **Mouse/Touch Controls:**
   - Click on image: Open modal
   - Click overlay: Close modal
@@ -107,6 +111,13 @@ Configure your gallery using these data attributes:
 - Optional image counter
 - Caption support for detailed image descriptions
 - Clean, modern UI with intuitive controls
+
+### Accessibility
+
+- Non-interactive `data-swg-item` elements automatically receive button semantics and keyboard support
+- Focus moves to the modal when opened, stays within its controls, and returns to the opened item when closed
+- Modal controls include accessible names and the image counter announces changes
+- Animations are minimized when the user enables reduced-motion preferences
 
 ## Browser Support
 

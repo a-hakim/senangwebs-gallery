@@ -12,6 +12,8 @@ class SenangWebsGallery {
     this.isOpen = false;
     this.isAnimating = false;
     this.showCounter = this.gallery.hasAttribute("data-swg-page");
+    this.previouslyFocusedElement = null;
+    this.previousBodyOverflow = "";
 
     // Store event handler references for proper cleanup
     this.keydownHandler = null;
@@ -27,10 +29,12 @@ class SenangWebsGallery {
     // Initialize only items from this specific gallery
     const items = this.gallery.querySelectorAll("[data-swg-item]");
     items.forEach((item, index) => {
+      const image = item.querySelector("img");
+
       this.items.push({
         element: item,
-        src: item.querySelector("img")?.src || "",
-        alt: item.querySelector("img")?.alt || "",
+        src: image?.src || "",
+        alt: image?.alt || "",
         caption: item.getAttribute("data-swg-caption") || "",
       });
 
@@ -38,6 +42,22 @@ class SenangWebsGallery {
         e.preventDefault();
         this.openModal(index);
       });
+
+      if (!item.matches("a[href], button")) {
+        if (!item.hasAttribute("role")) {
+          item.setAttribute("role", "button");
+        }
+        if (!item.hasAttribute("tabindex")) {
+          item.setAttribute("tabindex", "0");
+        }
+
+        item.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            this.openModal(index);
+          }
+        });
+      }
     });
 
     this.createModal();
@@ -48,17 +68,21 @@ class SenangWebsGallery {
     const icons = require('@bookklik/senangstart-icons/icons');
     const modal = document.createElement("div");
     modal.className = "swg-modal";
+    modal.setAttribute("role", "dialog");
+    modal.setAttribute("aria-modal", "true");
+    modal.setAttribute("aria-label", "Image gallery");
+    modal.setAttribute("aria-hidden", "true");
     modal.innerHTML = `
             <div class="swg-modal-overlay"></div>
             <div class="swg-modal-content">
-                ${this.showCounter ? '<div class="swg-counter"></div>' : ""}
-                <button class="swg-close">
+                ${this.showCounter ? '<div class="swg-counter" aria-live="polite"></div>' : ""}
+                <button type="button" class="swg-close" aria-label="Close gallery">
                     ${icons['x-mark']}
                 </button>
-                <button class="swg-prev">
+                <button type="button" class="swg-prev" aria-label="Previous image">
                     ${icons['arrow-left']}
                 </button>
-                <button class="swg-next">
+                <button type="button" class="swg-next" aria-label="Next image">
                     ${icons['arrow-right']}
                 </button>
                 <div class="swg-image-container">
@@ -122,6 +146,9 @@ class SenangWebsGallery {
         case "ArrowRight":
           this.showNext();
           break;
+        case "Tab":
+          this.trapFocus(e);
+          break;
       }
     };
 
@@ -148,6 +175,25 @@ class SenangWebsGallery {
     );
   }
 
+  trapFocus(e) {
+    const focusableElements = Array.from(
+      this.modal.querySelectorAll("button:not([disabled])")
+    ).filter((element) => element.style.display !== "none");
+
+    if (focusableElements.length === 0) return;
+
+    const firstElement = focusableElements[0];
+    const lastElement = focusableElements[focusableElements.length - 1];
+
+    if (e.shiftKey && document.activeElement === firstElement) {
+      e.preventDefault();
+      lastElement.focus();
+    } else if (!e.shiftKey && document.activeElement === lastElement) {
+      e.preventDefault();
+      firstElement.focus();
+    }
+  }
+
   handleSwipe() {
     const swipeThreshold = 50;
     const diff = this.touchStartX - this.touchEndX;
@@ -171,18 +217,26 @@ class SenangWebsGallery {
       this.modal.parentNode.removeChild(this.modal);
       this.modal = null;
     }
+
+    if (this.isOpen) {
+      document.body.style.overflow = this.previousBodyOverflow;
+    }
   }
 
   openModal(index) {
     this.currentIndex = index;
     this.isOpen = true;
+    this.previouslyFocusedElement = document.activeElement;
+    this.previousBodyOverflow = document.body.style.overflow;
 
     this.modalImage.style.opacity = "0";
+    this.modal.setAttribute("aria-hidden", "false");
     this.modal.classList.add("active");
 
     requestAnimationFrame(() => {
       this.modalImage.style.opacity = "1";
       this.updateImage();
+      this.modal.querySelector(".swg-close").focus({ preventScroll: true });
     });
 
     document.body.style.overflow = "hidden";
@@ -194,8 +248,16 @@ class SenangWebsGallery {
     setTimeout(() => {
       this.isOpen = false;
       this.modal.classList.remove("active");
-      document.body.style.overflow = "";
+      this.modal.setAttribute("aria-hidden", "true");
+      document.body.style.overflow = this.previousBodyOverflow;
       this.modalImage.classList.remove("slide-left", "slide-right");
+
+      if (
+        this.previouslyFocusedElement &&
+        document.contains(this.previouslyFocusedElement)
+      ) {
+        this.previouslyFocusedElement.focus({ preventScroll: true });
+      }
     }, 300);
   }
 

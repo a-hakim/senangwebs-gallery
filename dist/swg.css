@@ -1,6 +1,6 @@
 /* ==========================================================================
    Senangwebs Gallery - Simple & Lightweight Image Gallery
-   Version: 1.3.10
+   Version: 1.3.11
    Author: a-hakim
    License: MIT
    ========================================================================== */
@@ -188,6 +188,18 @@
   background-color: rgba(0, 0, 0, 0.25);
 }
 
+.swg-close:focus-visible,
+.swg-prev:focus-visible,
+.swg-next:focus-visible,
+[data-swg-item][role="button"]:focus-visible {
+  outline: 3px solid white;
+  outline-offset: 3px;
+}
+
+[data-swg-item][role="button"]:focus-visible {
+  outline-color: currentColor;
+}
+
 .swg-caption {
   position: absolute;
   left: 0;
@@ -220,6 +232,23 @@
   .swg-counter {
     font-size: 14px;
     padding: 6px 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .swg-modal-overlay,
+  .swg-counter,
+  .swg-image-container,
+  .swg-modal-image,
+  .swg-close,
+  .swg-prev,
+  .swg-next,
+  .swg-caption {
+    transition-duration: 0.01ms;
+  }
+
+  .swg-loader {
+    animation: none;
   }
 }
 
