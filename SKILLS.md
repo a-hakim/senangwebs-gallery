@@ -1,7 +1,7 @@
 ---
 name: senangwebs-gallery
 description: Responsive, accessible modal image gallery/lightbox with captions, smooth transitions, keyboard and swipe navigation, and counter display.
-version: 1.3.11
+version: 1.3.12
 package: senangwebs-gallery
 ---
 
@@ -10,9 +10,9 @@ package: senangwebs-gallery
 ## Quick Reference
 
 - **Purpose**: Accessible lightbox image gallery with navigation, captions, keyboard controls, and focus management
-- **Entry**: `index.js`
-- **Dependencies**: `@bookklik/senangstart-icons`
-- **Scripts**: `npm run build`, `npm run dev`, `npm run test`
+- **Entry**: `index.js` (imports the stylesheet and exports `SenangWebsGallery`)
+- **Dependencies**: none at runtime; the three used icons are vendored from `@bookklik/senangstart-icons` in `src/js/swg.js`
+- **Scripts**: `npm run build`, `npm run dev`, `npm test`, `npm pack` (rebuilds dist via `prepack`)
 
 ## Workflow
 
@@ -26,26 +26,37 @@ Start in `C:\wamp64\www\sw-libraries\senangwebs-gallery`. Read `README.md`, `pac
 | `data-swg-page` | Counter display element (shows current/total) |
 | `data-swg-item` | Gallery item (usually an `<a>` wrapping an `<img>`) |
 | `data-swg-caption` | Caption text for the item |
+| `data-swg-full` | Optional per-item full-size image source override |
 
 ## JavaScript API
 
 ```js
-// Galleries auto-initialize from data-swg attributes.
-// Initialization runs on DOMContentLoaded and also after:
-// - livewire:navigated
-// - turbo:load
+import SenangWebsGallery from "senangwebs-gallery";
+// Requires a CSS-aware bundler; not importable in native Node/SSR.
+
+// Galleries auto-initialize from data-swg attributes and re-initialize
+// after Turbo/Livewire navigations:
+// - turbo:load / turbo:before-cache
+// - livewire:navigated / livewire:navigating
+
+// Programmatic API:
+// new SenangWebsGallery(element)  - idempotent per element
+// instance.refresh()              - re-scan after DOM changes
+// instance.destroy()              - full teardown
+// SenangWebsGallery.initAll()     - initialize unclaimed containers
+// SenangWebsGallery.destroyAll()  - tear down all live instances
 ```
 
 ## Focus Areas
 
 - Image collection scanning and modal wiring
-- Modal/lightbox: open on click, close on overlay click or Escape
+- Modal/lightbox: open on click, close on backdrop/empty-space click, close button, or Escape
 - Keyboard navigation: left/right arrows for prev/next
 - Accessibility: dialog semantics, named controls, focus trapping/restoration, and keyboard-openable items
 - Counter display: `data-swg-page` element updated on navigation
 - Caption rendering in modal view
-- Touch-friendly prev/next controls
-- Icon integration from senangstart-icons
+- Touch-friendly prev/next controls and horizontal swipe navigation
+- Vendored icon subset (see `ICONS` in `src/js/swg.js`; attribution required if extended)
 - Responsive image sizing in modal
 
 ## Implementation Guidance
@@ -62,5 +73,5 @@ Start in `C:\wamp64\www\sw-libraries\senangwebs-gallery`. Read `README.md`, `pac
 
 ```bash
 npm run build
-npm test        # when available
+npm test
 ```

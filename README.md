@@ -20,8 +20,10 @@ SenangWebs Gallery (SWG) is a lightweight JavaScript library that provides a mod
 - Touch-friendly navigation controls
 - Reduced-motion support
 - Customizable via data attributes
-- No external dependencies
-- Efficient performance
+- Framework-friendly lifecycle (Turbo, Livewire, and other SPA navigations)
+- The browser distribution embeds the three icons it uses (vendored from
+  [SenangStart Icons](https://github.com/bookklik-technologies/senangstart-icons));
+  the npm package has no runtime dependencies
 - Works on all modern browsers
 
 ## Installation
@@ -32,16 +34,22 @@ SenangWebs Gallery (SWG) is a lightweight JavaScript library that provides a mod
 npm install senangwebs-gallery
 ```
 
+The package entry (`index.js`) imports the stylesheet and exports the
+`SenangWebsGallery` class for CSS-aware bundlers. Native Node/SSR imports are
+not supported; in SSR frameworks (Next.js, Nuxt) import it inside a
+client-only component or initialize it from a browser lifecycle hook.
+
 ### Using a CDN
 
-You can include SenangWebs Gallery directly in your HTML file using unpkg:
+You can include SenangWebs Gallery directly in your HTML file using unpkg.
+Pin a specific version and use the minified distribution in production:
 
 ```html
 <link
   rel="stylesheet"
-  href="https://unpkg.com/senangwebs-gallery@latest/dist/swg.css"
+  href="https://unpkg.com/senangwebs-gallery@1.3.12/dist/swg.min.css"
 />
-<script src="https://unpkg.com/senangwebs-gallery@latest/dist/swg.js"></script>
+<script src="https://unpkg.com/senangwebs-gallery@1.3.12/dist/swg.min.js"></script>
 ```
 
 ## Usage
@@ -66,7 +74,7 @@ You can include SenangWebs Gallery directly in your HTML file using unpkg:
 ```html
 <div data-swg data-swg-page>
   <div data-swg-item data-swg-caption="Beautiful sunset">
-    <img src="path/to/image1.jpg" alt="Sunset" />
+    <img src="path/to/thumbnail1.jpg" data-swg-full="path/to/image1.jpg" alt="Sunset" />
   </div>
   <div data-swg-item data-swg-caption="Mountain view">
     <img src="path/to/image2.jpg" alt="Mountain" />
@@ -87,22 +95,49 @@ Configure your gallery using these data attributes:
 - `data-swg-page`: Enables the counter display showing current image position (e.g., "2 / 5")
 - `data-swg-item`: Marks an element as a gallery item
 - `data-swg-caption`: Adds a caption to the image in the modal view
+- `data-swg-full`: Optional per-item override for the full-size image source. When omitted, the full-size source is the browser-selected image source (`currentSrc`, which respects `srcset` and `<picture>`), falling back to `src`. Anchor items (`<a href="...">`) use their `href`.
+
+## JavaScript API
+
+Galleries initialize automatically, including after Turbo and Livewire
+navigations. For programmatic control, import the class (module usage requires
+a CSS-aware bundler):
+
+```js
+import SenangWebsGallery from "senangwebs-gallery";
+
+const gallery = new SenangWebsGallery(document.querySelector("[data-swg]"));
+
+gallery.refresh(); // re-scan after adding/removing/replacing items
+gallery.destroy(); // full teardown: removes listeners, modal, restores state
+```
+
+`SenangWebsGallery.initAll()` re-initializes unclaimed `[data-swg]`
+containers and `SenangWebsGallery.destroyAll()` tears down every live
+instance — the same hooks the library applies automatically on
+`turbo:before-cache`, `turbo:load`, `livewire:navigating`, and
+`livewire:navigated`.
 
 ## Features in Detail
 
 ### Navigation
 
 - **Keyboard Controls:**
-  - Enter/Space: Open a focused gallery item
+  - Enter/Space: Open a focused gallery item (Enter only for link items; Space only for non-link, non-button wrappers)
   - Left Arrow: Previous image
   - Right Arrow: Next image
   - Escape: Close modal
   - Tab/Shift+Tab: Move between modal controls
 - **Mouse/Touch Controls:**
   - Click on image: Open modal
-  - Click overlay: Close modal
+  - Click on the backdrop or empty space around the image: Close modal
   - Previous/Next buttons: Navigate between images
   - Close button: Exit modal view
+  - Swipe left/right: Navigate between images (horizontal swipes only)
+- **Image loading:**
+  - A loading spinner shows while the full-size image loads
+  - Broken images show an accessible error message with a Retry button
+  - Navigation stays available while a slow image is loading
 
 ### Visual Features
 
@@ -115,9 +150,15 @@ Configure your gallery using these data attributes:
 ### Accessibility
 
 - Non-interactive `data-swg-item` elements automatically receive button semantics and keyboard support
-- Focus moves to the modal when opened, stays within its controls, and returns to the opened item when closed
-- Modal controls include accessible names and the image counter announces changes
-- Animations are minimized when the user enables reduced-motion preferences
+- Focus moves to the modal when opened, stays within its controls (wrapping at the ends and recovering if focus moves outside), and returns to the opened item when closed
+- Modal controls include accessible names, and the loading, error, and counter states are announced to assistive technology
+- Animations are minimized when the user enables reduced-motion preferences; closing and slide transitions complete immediately in that case
+
+## Development
+
+- Node.js >= 20.9.0 is required to build
+- `npm run build` regenerates `dist/`; `npm test` runs the test suite
+- `npm publish` rebuilds `dist/` via the `prepack` script before packaging
 
 ## Browser Support
 

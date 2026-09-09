@@ -4,7 +4,7 @@ const CssMinimizerPlugin = require('css-minimizer-webpack-plugin');
 
 const commonConfig = {
   entry: {
-    swg: ['./src/js/swg.js', './src/css/swg.css'],
+    swg: './index.js',
   },
   module: {
     rules: [
@@ -34,6 +34,7 @@ module.exports = (env, argv) => {
         library: {
           name: 'SWG',
           type: 'umd',
+          export: 'default',
         },
         globalObject: 'this'
       },
@@ -59,6 +60,7 @@ module.exports = (env, argv) => {
         library: {
           name: 'SWG',
           type: 'umd',
+          export: 'default',
         },
         globalObject: 'this'
       },
@@ -77,6 +79,7 @@ module.exports = (env, argv) => {
         library: {
           name: 'SWG',
           type: 'umd',
+          export: 'default',
         },
         globalObject: 'this'
       },
