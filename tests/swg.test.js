@@ -54,6 +54,7 @@ function openAndFlush(instance, index = 0, trigger = undefined) {
 beforeEach(() => {
   document.body.innerHTML = "";
   document.body.style.overflow = "";
+  stubMatchMedia(false);
 });
 
 afterEach(() => {
@@ -234,6 +235,95 @@ describe("open and close lifecycle", () => {
     expect(instance.currentIndex).toBe(1);
     expect(document.querySelectorAll(".swg-modal").length).toBe(1);
   });
+
+  it.each([false, true])(
+    "keeps the requested image after navigation, close (immediate=%s), and reopen",
+    (immediate) => {
+      vi.useFakeTimers();
+      const instance = new SenangWebsGallery(createGallery(3));
+      openAndFlush(instance, 0);
+
+      instance.showNext();
+      instance.closeModal({ immediate });
+      instance.openModal(2);
+      vi.advanceTimersByTime(500);
+
+      expect(instance.isOpen).toBe(true);
+      expect(instance.currentIndex).toBe(2);
+      expect(instance.modalImage.getAttribute("src")).toBe("https://example.com/image-2.jpg");
+      expect(document.body.style.overflow).toBe("hidden");
+      expect(instance.modal.contains(document.activeElement)).toBe(true);
+      expect(instance.isAnimating).toBe(false);
+    }
+  );
+
+  it("does not start new navigation or reveal loaded images during closing", () => {
+    vi.useFakeTimers();
+    const instance = new SenangWebsGallery(createGallery(3));
+    openAndFlush(instance, 0);
+
+    instance.closeModal();
+    instance.showNext();
+    instance.showPrevious();
+    instance.modalImage.dispatchEvent(new Event("load"));
+    vi.advanceTimersByTime(32);
+    expect(instance.modalImage.style.opacity).toBe("0");
+    expect(instance.isAnimating).toBe(false);
+
+    vi.advanceTimersByTime(500);
+    expect(instance.currentIndex).toBe(0);
+    expect(instance.isOpen).toBe(false);
+  });
+
+  it("removes added item semantics while preserving authored attributes", () => {
+    const gallery = createGallery(3);
+    const [plainItem, authoredItem, mixedItem] = gallery.querySelectorAll("[data-swg-item]");
+    authoredItem.setAttribute("role", "listitem");
+    authoredItem.setAttribute("tabindex", "-1");
+    mixedItem.setAttribute("tabindex", "2");
+    const instance = new SenangWebsGallery(gallery);
+
+    instance.destroy();
+
+    expect(plainItem.hasAttribute("role")).toBe(false);
+    expect(plainItem.hasAttribute("tabindex")).toBe(false);
+    expect(authoredItem.getAttribute("role")).toBe("listitem");
+    expect(authoredItem.getAttribute("tabindex")).toBe("-1");
+    expect(mixedItem.hasAttribute("role")).toBe(false);
+    expect(mixedItem.getAttribute("tabindex")).toBe("2");
+  });
+
+  it("preserves host edits to item attributes made after initialization", () => {
+    const gallery = createGallery(1);
+    const instance = new SenangWebsGallery(gallery);
+    const item = gallery.querySelector("[data-swg-item]");
+    item.setAttribute("role", "listitem");
+    item.setAttribute("tabindex", "-1");
+    instance.refresh();
+
+    instance.destroy();
+
+    expect(item.getAttribute("role")).toBe("listitem");
+    expect(item.getAttribute("tabindex")).toBe("-1");
+  });
+
+  it("restores attributes on refreshed items even after they are removed", () => {
+    const gallery = createGallery(1);
+    const instance = new SenangWebsGallery(gallery);
+    const item = document.createElement("div");
+    item.setAttribute("data-swg-item", "");
+    gallery.appendChild(item);
+    instance.refresh();
+    expect(item.getAttribute("role")).toBe("button");
+    expect(item.getAttribute("tabindex")).toBe("0");
+    item.remove();
+    instance.refresh();
+
+    instance.destroy();
+
+    expect(item.hasAttribute("role")).toBe(false);
+    expect(item.hasAttribute("tabindex")).toBe(false);
+  });
 });
 
 describe("backdrop and control interactions", () => {
@@ -286,6 +376,20 @@ describe("backdrop and control interactions", () => {
 });
 
 describe("navigation", () => {
+  it("does not let a pending slide override a programmatic image selection", () => {
+    vi.useFakeTimers();
+    const instance = new SenangWebsGallery(createGallery(3));
+    openAndFlush(instance, 0);
+    instance.showNext();
+
+    instance.openModal(2);
+    vi.advanceTimersByTime(500);
+
+    expect(instance.currentIndex).toBe(2);
+    expect(instance.modalImage.getAttribute("src")).toBe("https://example.com/image-2.jpg");
+    expect(instance.isAnimating).toBe(false);
+  });
+
   it("navigates next/previous with wrap-around and updates the counter", () => {
     vi.useFakeTimers();
     const gallery = createGallery(3, { counter: true });
@@ -427,6 +531,50 @@ describe("image loading and error recovery", () => {
 });
 
 describe("destroyAllGalleries and Turbo restoration", () => {
+  it("preserves host overflow when there are no galleries or only closed galleries", () => {
+    document.body.style.overflow = "scroll";
+    destroyAllGalleries();
+    expect(document.body.style.overflow).toBe("scroll");
+
+    new SenangWebsGallery(createGallery(2));
+    destroyAllGalleries();
+    expect(document.body.style.overflow).toBe("scroll");
+  });
+
+  it("restores pre-existing host overflow when tearing down an open gallery", () => {
+    document.body.style.overflow = "scroll";
+    const instance = new SenangWebsGallery(createGallery(2));
+    instance.openModal(0);
+    expect(document.body.style.overflow).toBe("hidden");
+
+    destroyAllGalleries();
+
+    expect(document.body.style.overflow).toBe("scroll");
+    expect(instance.destroyed).toBe(true);
+  });
+
+  it("finishes a pending close before switching galleries without stale scroll or focus changes", () => {
+    vi.useFakeTimers();
+    document.body.style.overflow = "scroll";
+    const a = new SenangWebsGallery(createGallery(2));
+    const b = new SenangWebsGallery(createGallery(2));
+    openAndFlush(a, 0);
+    a.closeModal();
+    expect(a.isClosing).toBe(true);
+
+    openAndFlush(b, 1);
+    expect(a.isOpen).toBe(false);
+    expect(a.modal.getAttribute("aria-hidden")).toBe("true");
+    vi.advanceTimersByTime(500);
+
+    expect(b.isOpen).toBe(true);
+    expect(document.body.style.overflow).toBe("hidden");
+    expect(document.activeElement).toBe(b.modal.querySelector(".swg-close"));
+
+    b.closeModal({ immediate: true });
+    expect(document.body.style.overflow).toBe("scroll");
+  });
+
   it("tears down all instances and allows re-initialization", () => {
     const galleryA = createGallery(2);
     const galleryB = createGallery(2);

@@ -35,9 +35,10 @@ npm install senangwebs-gallery
 ```
 
 The package entry (`index.js`) imports the stylesheet and exports the
-`SenangWebsGallery` class for CSS-aware bundlers. Native Node/SSR imports are
-not supported; in SSR frameworks (Next.js, Nuxt) import it inside a
-client-only component or initialize it from a browser lifecycle hook.
+`SenangWebsGallery` class (default and named exports) and its named `SWG`
+alias for CSS-aware bundlers. Native Node/SSR imports are not supported; in
+SSR frameworks (Next.js, Nuxt) import it inside a client-only component or
+initialize it from a browser lifecycle hook.
 
 ### Using a CDN
 
@@ -73,8 +74,8 @@ Pin a specific version and use the minified distribution in production:
 
 ```html
 <div data-swg data-swg-page>
-  <div data-swg-item data-swg-caption="Beautiful sunset">
-    <img src="path/to/thumbnail1.jpg" data-swg-full="path/to/image1.jpg" alt="Sunset" />
+  <div data-swg-item data-swg-full="path/to/image1.jpg" data-swg-caption="Beautiful sunset">
+    <img src="path/to/thumbnail1.jpg" alt="Sunset" />
   </div>
   <div data-swg-item data-swg-caption="Mountain view">
     <img src="path/to/image2.jpg" alt="Mountain" />
@@ -95,7 +96,7 @@ Configure your gallery using these data attributes:
 - `data-swg-page`: Enables the counter display showing current image position (e.g., "2 / 5")
 - `data-swg-item`: Marks an element as a gallery item
 - `data-swg-caption`: Adds a caption to the image in the modal view
-- `data-swg-full`: Optional per-item override for the full-size image source. When omitted, the full-size source is the browser-selected image source (`currentSrc`, which respects `srcset` and `<picture>`), falling back to `src`. Anchor items (`<a href="...">`) use their `href`.
+- `data-swg-full`: Optional full-size image source override on the `data-swg-item` wrapper. When omitted, the full-size source is the browser-selected image source (`currentSrc`, which respects `srcset` and `<picture>`), falling back to `src`, then the item’s anchor `href` if no image source is available.
 
 ## JavaScript API
 
@@ -112,9 +113,23 @@ gallery.refresh(); // re-scan after adding/removing/replacing items
 gallery.destroy(); // full teardown: removes listeners, modal, restores state
 ```
 
-`SenangWebsGallery.initAll()` re-initializes unclaimed `[data-swg]`
-containers and `SenangWebsGallery.destroyAll()` tears down every live
-instance — the same hooks the library applies automatically on
+The named `SWG` alias refers to the same class (`SWG === SenangWebsGallery`)
+and supports the same instance and static methods. Both constructors require
+a gallery DOM element:
+
+```js
+import { SWG } from "senangwebs-gallery";
+
+const gallery = new SWG(document.querySelector("[data-swg]"));
+```
+
+When using a script tag, `SWG` is available globally, so you can call
+`new SWG(element)` directly.
+
+`SWG.initAll()` (or `SenangWebsGallery.initAll()`) re-initializes unclaimed
+`[data-swg]` containers. `SWG.destroyAll()` (or
+`SenangWebsGallery.destroyAll()`) tears down every live instance — the same
+hooks the library applies automatically on
 `turbo:before-cache`, `turbo:load`, `livewire:navigating`, and
 `livewire:navigated`.
 
@@ -156,7 +171,7 @@ instance — the same hooks the library applies automatically on
 
 ## Development
 
-- Node.js >= 20.9.0 is required to build
+- Development (builds and unit tests) requires Node.js matching `^22.12.0 || ^24.0.0 || >=26.0.0`, consistent with the test tooling
 - `npm run build` regenerates `dist/`; `npm test` runs the test suite
 - `npm publish` rebuilds `dist/` via the `prepack` script before packaging
 

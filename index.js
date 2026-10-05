@@ -6,6 +6,7 @@ import "./src/css/swg.css";
 export {
   default,
   SenangWebsGallery,
+  SWG,
   initGalleries,
   destroyAllGalleries,
 } from "./src/js/swg.js";

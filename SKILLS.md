@@ -1,7 +1,7 @@
 ---
 name: senangwebs-gallery
 description: Responsive, accessible modal image gallery/lightbox with captions, smooth transitions, keyboard and swipe navigation, and counter display.
-version: 1.3.12
+version: 1.3.13
 package: senangwebs-gallery
 ---
 
@@ -10,9 +10,10 @@ package: senangwebs-gallery
 ## Quick Reference
 
 - **Purpose**: Accessible lightbox image gallery with navigation, captions, keyboard controls, and focus management
-- **Entry**: `index.js` (imports the stylesheet and exports `SenangWebsGallery`)
+- **Entry**: `index.js` (imports the stylesheet; exports `SenangWebsGallery` as default and named, its named alias `SWG`, and lifecycle helpers)
 - **Dependencies**: none at runtime; the three used icons are vendored from `@bookklik/senangstart-icons` in `src/js/swg.js`
 - **Scripts**: `npm run build`, `npm run dev`, `npm test`, `npm pack` (rebuilds dist via `prepack`)
+- **Development Node.js**: `^22.12.0 || ^24.0.0 || >=26.0.0` (matches the test tooling)
 
 ## Workflow
 
@@ -26,13 +27,14 @@ Start in `C:\wamp64\www\sw-libraries\senangwebs-gallery`. Read `README.md`, `pac
 | `data-swg-page` | Counter display element (shows current/total) |
 | `data-swg-item` | Gallery item (usually an `<a>` wrapping an `<img>`) |
 | `data-swg-caption` | Caption text for the item |
-| `data-swg-full` | Optional per-item full-size image source override |
+| `data-swg-full` | Optional full-size image source override on the `data-swg-item` wrapper |
 
 ## JavaScript API
 
 ```js
-import SenangWebsGallery from "senangwebs-gallery";
+import SenangWebsGallery, { SWG } from "senangwebs-gallery";
 // Requires a CSS-aware bundler; not importable in native Node/SSR.
+// SWG === SenangWebsGallery: both names refer to the same constructor.
 
 // Galleries auto-initialize from data-swg attributes and re-initialize
 // after Turbo/Livewire navigations:
@@ -41,11 +43,17 @@ import SenangWebsGallery from "senangwebs-gallery";
 
 // Programmatic API:
 // new SenangWebsGallery(element)  - idempotent per element
+// new SWG(element)               - same constructor and behavior
 // instance.refresh()              - re-scan after DOM changes
 // instance.destroy()              - full teardown
-// SenangWebsGallery.initAll()     - initialize unclaimed containers
-// SenangWebsGallery.destroyAll()  - tear down all live instances
+// SWG.initAll()                  - initialize unclaimed containers
+// SWG.destroyAll()               - tear down all live instances
+// Both static methods also work on SenangWebsGallery.
 ```
+
+The browser distributions (`dist/swg.js` and `dist/swg.min.js`) expose the
+constructor globally as `SWG`. With a script tag, use `new SWG(element)`
+without an import. Both constructor names require a DOM element argument.
 
 ## Focus Areas
 
@@ -62,6 +70,7 @@ import SenangWebsGallery from "senangwebs-gallery";
 ## Implementation Guidance
 
 - Preserve backward compatibility for all attributes and CSS classes
+- Keep `SWG` as an alias of `SenangWebsGallery`, sharing all instance and static methods
 - Test modal close behavior: Escape key, overlay click, close button
 - Verify Enter/Space opens generic gallery items and Tab/Shift+Tab stays within modal controls
 - Verify focus returns to the item that opened the modal
@@ -73,5 +82,6 @@ import SenangWebsGallery from "senangwebs-gallery";
 
 ```bash
 npm run build
-npm test
 ```
+
+Ask the user before running unit tests (`npm test`).

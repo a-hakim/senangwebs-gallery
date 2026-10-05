@@ -41,6 +41,7 @@ class SenangWebsGallery {
     this.gallery = galleryElement;
     this.instanceId = ++instanceCount;
     this.items = [];
+    this.itemAttributes = new Map();
     this.modal = null;
     this.modalImage = null;
     this.loader = null;
@@ -102,11 +103,15 @@ class SenangWebsGallery {
 
     this.items.forEach((item) => {
       if (!item.matches("a[href], button")) {
-        if (!item.hasAttribute("role")) {
-          item.setAttribute("role", "button");
+        const addedAttributes = this.itemAttributes.get(item) || new Map();
+        for (const [name, value] of [["role", "button"], ["tabindex", "0"]]) {
+          if (!item.hasAttribute(name)) {
+            item.setAttribute(name, value);
+            addedAttributes.set(name, value);
+          }
         }
-        if (!item.hasAttribute("tabindex")) {
-          item.setAttribute("tabindex", "0");
+        if (addedAttributes.size > 0) {
+          this.itemAttributes.set(item, addedAttributes);
         }
       }
     });
@@ -181,6 +186,16 @@ class SenangWebsGallery {
       this.restoreBodyOverflow();
       this.restoreFocus();
     }
+
+    // Restore only attributes we added, preserving subsequent host changes.
+    this.itemAttributes.forEach((attributes, item) => {
+      attributes.forEach((value, name) => {
+        if (item.getAttribute(name) === value) {
+          item.removeAttribute(name);
+        }
+      });
+    });
+    this.itemAttributes.clear();
 
     this.gallery.removeAttribute(INITIALIZED_ATTR);
     delete this.gallery.swgInstance;
@@ -426,8 +441,10 @@ class SenangWebsGallery {
       activeGallery.closeModal({ immediate: true });
     }
     activeGallery = this;
+    this.cancelSlide();
 
     // Reopening while a close transition is pending: cancel the stale close.
+    const wasClosing = this.isClosing;
     if (this.isClosing) {
       if (this.closeTimer !== null) {
         clearTimeout(this.closeTimer);
@@ -464,11 +481,21 @@ class SenangWebsGallery {
     } else {
       // Already open: treat as navigation to the requested index.
       this.updateImage();
+      if (wasClosing) {
+        this.modal.querySelector(".swg-close").focus({ preventScroll: true });
+      }
     }
   }
 
   closeModal({ immediate = false } = {}) {
-    if (this.destroyed || !this.isOpen || this.isClosing) return;
+    if (this.destroyed || !this.isOpen) return;
+    const closeImmediately = immediate || prefersReducedMotion();
+    if (this.isClosing && !closeImmediately) return;
+
+    // Immediate closure must supersede an existing close transition, and
+    // pending image/navigation work must not survive closing or reopening.
+    this.clearTimers();
+    this.cancelAnimationFrames();
 
     const finalize = () => {
       this.closeTimer = null;
@@ -492,7 +519,7 @@ class SenangWebsGallery {
       this.restoreFocus();
     };
 
-    if (immediate || prefersReducedMotion()) {
+    if (closeImmediately) {
       finalize();
       return;
     }
@@ -511,7 +538,7 @@ class SenangWebsGallery {
   /* ---------- Navigation ---------- */
 
   showPrevious() {
-    if (this.destroyed || !this.isOpen || this.isAnimating) return;
+    if (this.destroyed || !this.isOpen || this.isClosing || this.isAnimating) return;
     const items = this.getItems();
     if (items.length <= 1) return;
     this.animateSlide("right", () => {
@@ -522,7 +549,7 @@ class SenangWebsGallery {
   }
 
   showNext() {
-    if (this.destroyed || !this.isOpen || this.isAnimating) return;
+    if (this.destroyed || !this.isOpen || this.isClosing || this.isAnimating) return;
     const items = this.getItems();
     if (items.length <= 1) return;
     this.animateSlide("left", () => {
@@ -549,25 +576,26 @@ class SenangWebsGallery {
   }
 
   retryCurrentImage() {
-    if (this.destroyed || !this.isOpen) return;
+    if (this.destroyed || !this.isOpen || this.isClosing) return;
     if (this.errorBox) this.errorBox.hidden = true;
     this.updateImage();
   }
 
   onImageLoad() {
+    if (this.destroyed || !this.isOpen || this.isClosing) return;
     if (!this.modalImage || !this.modalImage.getAttribute("src")) return;
     if (this.errorBox) this.errorBox.hidden = true;
     if (this.loader) this.loader.style.display = "none";
     this.modalImage.classList.remove("slide-left", "slide-right");
     this.nextFrame(() => {
-      if (this.destroyed || !this.modalImage) return;
+      if (this.destroyed || !this.isOpen || this.isClosing || !this.modalImage) return;
       this.modalImage.style.opacity = "1";
     });
   }
 
   onImageError() {
     if (this.loader) this.loader.style.display = "none";
-    if (!this.destroyed && this.isOpen) {
+    if (!this.destroyed && this.isOpen && !this.isClosing) {
       // Finalize visual state and surface a recoverable error (F06).
       if (this.modalImage) {
         this.modalImage.style.opacity = "0";
@@ -716,9 +744,17 @@ class SenangWebsGallery {
       clearTimeout(this.closeTimer);
       this.closeTimer = null;
     }
+    this.cancelSlide();
+  }
+
+  cancelSlide() {
     if (this.slideTimer !== null) {
       clearTimeout(this.slideTimer);
       this.slideTimer = null;
+    }
+    this.isAnimating = false;
+    if (this.modalImage) {
+      this.modalImage.classList.remove("slide-left", "slide-right");
     }
   }
 
@@ -761,9 +797,6 @@ function destroyAllGalleries() {
   Array.from(liveInstances).forEach((instance) => {
     instance.destroy();
   });
-  if (typeof document !== "undefined" && document.body) {
-    document.body.style.overflow = "";
-  }
 }
 
 function setupAutoInit() {
@@ -784,4 +817,9 @@ function setupAutoInit() {
 setupAutoInit();
 
 export default SenangWebsGallery;
-export { SenangWebsGallery, initGalleries, destroyAllGalleries };
+export {
+  SenangWebsGallery,
+  SenangWebsGallery as SWG,
+  initGalleries,
+  destroyAllGalleries,
+};

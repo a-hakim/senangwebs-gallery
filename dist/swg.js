@@ -35,10 +35,16 @@ __webpack_require__.d(__webpack_exports__, {
   "default": () => (/* reexport */ swg)
 });
 
-// UNUSED EXPORTS: SenangWebsGallery, destroyAllGalleries, initGalleries
+// UNUSED EXPORTS: SWG, SenangWebsGallery, destroyAllGalleries, initGalleries
 
 ;// ./src/js/swg.js
 function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function (o) { return typeof o; } : function (o) { return o && "function" == typeof Symbol && o.constructor === Symbol && o !== Symbol.prototype ? "symbol" : typeof o; }, _typeof(o); }
+function _slicedToArray(r, e) { return _arrayWithHoles(r) || _iterableToArrayLimit(r, e) || _unsupportedIterableToArray(r, e) || _nonIterableRest(); }
+function _nonIterableRest() { throw new TypeError("Invalid attempt to destructure non-iterable instance.\nIn order to be iterable, non-array objects must have a [Symbol.iterator]() method."); }
+function _unsupportedIterableToArray(r, a) { if (r) { if ("string" == typeof r) return _arrayLikeToArray(r, a); var t = {}.toString.call(r).slice(8, -1); return "Object" === t && r.constructor && (t = r.constructor.name), "Map" === t || "Set" === t ? Array.from(r) : "Arguments" === t || /^(?:Ui|I)nt(?:8|16|32)(?:Clamped)?Array$/.test(t) ? _arrayLikeToArray(r, a) : void 0; } }
+function _arrayLikeToArray(r, a) { (null == a || a > r.length) && (a = r.length); for (var e = 0, n = Array(a); e < a; e++) n[e] = r[e]; return n; }
+function _iterableToArrayLimit(r, l) { var t = null == r ? null : "undefined" != typeof Symbol && r[Symbol.iterator] || r["@@iterator"]; if (null != t) { var e, n, i, u, a = [], f = !0, o = !1; try { if (i = (t = t.call(r)).next, 0 === l) { if (Object(t) !== t) return; f = !1; } else for (; !(f = (e = i.call(t)).done) && (a.push(e.value), a.length !== l); f = !0); } catch (r) { o = !0, n = r; } finally { try { if (!f && null != t["return"] && (u = t["return"](), Object(u) !== u)) return; } finally { if (o) throw n; } } return a; } }
+function _arrayWithHoles(r) { if (Array.isArray(r)) return r; }
 function _classCallCheck(a, n) { if (!(a instanceof n)) throw new TypeError("Cannot call a class as a function"); }
 function _defineProperties(e, r) { for (var t = 0; t < r.length; t++) { var o = r[t]; o.enumerable = o.enumerable || !1, o.configurable = !0, "value" in o && (o.writable = !0), Object.defineProperty(e, _toPropertyKey(o.key), o); } }
 function _createClass(e, r, t) { return r && _defineProperties(e.prototype, r), t && _defineProperties(e, t), Object.defineProperty(e, "prototype", { writable: !1 }), e; }
@@ -77,6 +83,7 @@ var SenangWebsGallery = /*#__PURE__*/function () {
     this.gallery = galleryElement;
     this.instanceId = ++instanceCount;
     this.items = [];
+    this.itemAttributes = new Map();
     this.modal = null;
     this.modalImage = null;
     this.loader = null;
@@ -133,15 +140,23 @@ var SenangWebsGallery = /*#__PURE__*/function () {
   }, {
     key: "refresh",
     value: function refresh() {
+      var _this = this;
       if (this.destroyed) return;
       this.items = this.getItems();
       this.items.forEach(function (item) {
         if (!item.matches("a[href], button")) {
-          if (!item.hasAttribute("role")) {
-            item.setAttribute("role", "button");
+          var addedAttributes = _this.itemAttributes.get(item) || new Map();
+          for (var _i = 0, _arr = [["role", "button"], ["tabindex", "0"]]; _i < _arr.length; _i++) {
+            var _arr$_i = _slicedToArray(_arr[_i], 2),
+              name = _arr$_i[0],
+              value = _arr$_i[1];
+            if (!item.hasAttribute(name)) {
+              item.setAttribute(name, value);
+              addedAttributes.set(name, value);
+            }
           }
-          if (!item.hasAttribute("tabindex")) {
-            item.setAttribute("tabindex", "0");
+          if (addedAttributes.size > 0) {
+            _this.itemAttributes.set(item, addedAttributes);
           }
         }
       });
@@ -150,9 +165,9 @@ var SenangWebsGallery = /*#__PURE__*/function () {
   }, {
     key: "getItems",
     value: function getItems() {
-      var _this = this;
+      var _this2 = this;
       return Array.from(this.gallery.querySelectorAll("[data-swg-item]")).filter(function (item) {
-        return item.closest("[data-swg]") === _this.gallery;
+        return item.closest("[data-swg]") === _this2.gallery;
       });
     }
   }, {
@@ -214,6 +229,16 @@ var SenangWebsGallery = /*#__PURE__*/function () {
         this.restoreBodyOverflow();
         this.restoreFocus();
       }
+
+      // Restore only attributes we added, preserving subsequent host changes.
+      this.itemAttributes.forEach(function (attributes, item) {
+        attributes.forEach(function (value, name) {
+          if (item.getAttribute(name) === value) {
+            item.removeAttribute(name);
+          }
+        });
+      });
+      this.itemAttributes.clear();
       this.gallery.removeAttribute(INITIALIZED_ATTR);
       delete this.gallery.swgInstance;
     }
@@ -222,7 +247,7 @@ var SenangWebsGallery = /*#__PURE__*/function () {
   }, {
     key: "createModal",
     value: function createModal() {
-      var _this2 = this;
+      var _this3 = this;
       var modal = document.createElement("div");
       modal.className = "swg-modal";
       modal.setAttribute("role", "dialog");
@@ -241,51 +266,51 @@ var SenangWebsGallery = /*#__PURE__*/function () {
       this.nextButton = modal.querySelector(".swg-next");
       this.caption.id = "swg-caption-".concat(this.instanceId);
       this.modalImage.addEventListener("load", function () {
-        _this2.onImageLoad();
+        _this3.onImageLoad();
       });
       this.modalImage.addEventListener("error", function () {
-        _this2.onImageError();
+        _this3.onImageError();
       });
       this.updateButtonVisibility();
     }
   }, {
     key: "bindEvents",
     value: function bindEvents() {
-      var _this3 = this;
+      var _this4 = this;
       this.modal.querySelector(".swg-close").addEventListener("click", function () {
-        _this3.closeModal();
+        _this4.closeModal();
       });
       this.modal.querySelector(".swg-prev").addEventListener("click", function () {
-        _this3.showPrevious();
+        _this4.showPrevious();
       });
       this.modal.querySelector(".swg-next").addEventListener("click", function () {
-        _this3.showNext();
+        _this4.showNext();
       });
       this.modal.querySelector(".swg-retry").addEventListener("click", function () {
-        _this3.retryCurrentImage();
+        _this4.retryCurrentImage();
       });
 
       // F01: the content box is a full-screen sibling of the overlay, so it
       // receives clicks on empty space. Close only on exact background hits.
       this.modal.querySelector(".swg-modal-content").addEventListener("click", function (e) {
         if (e.target === e.currentTarget || e.target.classList.contains("swg-modal-overlay")) {
-          _this3.closeModal();
+          _this4.closeModal();
         }
       });
       this.keydownHandler = function (e) {
-        if (!_this3.isOpen || _this3.destroyed) return;
+        if (!_this4.isOpen || _this4.destroyed) return;
         switch (e.key) {
           case "Escape":
-            _this3.closeModal();
+            _this4.closeModal();
             break;
           case "ArrowLeft":
-            _this3.showPrevious();
+            _this4.showPrevious();
             break;
           case "ArrowRight":
-            _this3.showNext();
+            _this4.showNext();
             break;
           case "Tab":
-            _this3.trapFocus(e);
+            _this4.trapFocus(e);
             break;
         }
       };
@@ -294,26 +319,26 @@ var SenangWebsGallery = /*#__PURE__*/function () {
       // F07: delegated item handling so appended/replaced items work without
       // re-initialization; index is resolved from live DOM at event time.
       this.itemClickHandler = function (e) {
-        if (_this3.destroyed) return;
+        if (_this4.destroyed) return;
         var item = e.target.closest("[data-swg-item]");
-        if (!item || item.closest("[data-swg]") !== _this3.gallery) return;
+        if (!item || item.closest("[data-swg]") !== _this4.gallery) return;
         e.preventDefault();
-        var index = _this3.getItems().indexOf(item);
+        var index = _this4.getItems().indexOf(item);
         if (index !== -1) {
-          _this3.openModal(index, item);
+          _this4.openModal(index, item);
         }
       };
       this.gallery.addEventListener("click", this.itemClickHandler);
       this.itemKeydownHandler = function (e) {
-        if (_this3.destroyed) return;
+        if (_this4.destroyed) return;
         if (e.key !== "Enter" && e.key !== " ") return;
         var item = e.target.closest("[data-swg-item]");
-        if (!item || item.closest("[data-swg]") !== _this3.gallery) return;
+        if (!item || item.closest("[data-swg]") !== _this4.gallery) return;
         if (item.matches("a[href], button")) return;
         e.preventDefault();
-        var index = _this3.getItems().indexOf(item);
+        var index = _this4.getItems().indexOf(item);
         if (index !== -1) {
-          _this3.openModal(index, item);
+          _this4.openModal(index, item);
         }
       };
       this.gallery.addEventListener("keydown", this.itemKeydownHandler);
@@ -323,33 +348,33 @@ var SenangWebsGallery = /*#__PURE__*/function () {
       var modalContent = this.modal.querySelector(".swg-modal-content");
       modalContent.addEventListener("touchstart", function (e) {
         if (e.touches.length !== 1) {
-          _this3.touchId = null;
+          _this4.touchId = null;
           return;
         }
         var touch = e.changedTouches[0];
-        _this3.touchId = touch.identifier;
-        _this3.touchStartX = touch.screenX;
-        _this3.touchStartY = touch.screenY;
+        _this4.touchId = touch.identifier;
+        _this4.touchStartX = touch.screenX;
+        _this4.touchStartY = touch.screenY;
       }, {
         passive: true
       });
       modalContent.addEventListener("touchend", function (e) {
-        if (_this3.touchId === null) return;
+        if (_this4.touchId === null) return;
         var touch = Array.from(e.changedTouches).find(function (t) {
-          return t.identifier === _this3.touchId;
+          return t.identifier === _this4.touchId;
         });
-        _this3.touchId = null;
+        _this4.touchId = null;
         if (!touch || e.touches.length > 0) return;
-        var diffX = _this3.touchStartX - touch.screenX;
-        var diffY = _this3.touchStartY - touch.screenY;
+        var diffX = _this4.touchStartX - touch.screenX;
+        var diffY = _this4.touchStartY - touch.screenY;
 
         // Ignore vertical or diagonal gestures; those are scrolling intents.
         if (Math.abs(diffX) < SWIPE_THRESHOLD_PX) return;
         if (Math.abs(diffY) > Math.abs(diffX) / 2) return;
         if (diffX > 0) {
-          _this3.showNext();
+          _this4.showNext();
         } else {
-          _this3.showPrevious();
+          _this4.showPrevious();
         }
       }, {
         passive: true
@@ -408,7 +433,7 @@ var SenangWebsGallery = /*#__PURE__*/function () {
   }, {
     key: "openModal",
     value: function openModal(index, triggerElement) {
-      var _this4 = this;
+      var _this5 = this;
       if (this.destroyed || !this.modal) return;
       if (typeof index !== "number" || !Number.isInteger(index)) return;
       var items = this.getItems();
@@ -422,8 +447,10 @@ var SenangWebsGallery = /*#__PURE__*/function () {
         });
       }
       activeGallery = this;
+      this.cancelSlide();
 
       // Reopening while a close transition is pending: cancel the stale close.
+      var wasClosing = this.isClosing;
       if (this.isClosing) {
         if (this.closeTimer !== null) {
           clearTimeout(this.closeTimer);
@@ -448,44 +475,56 @@ var SenangWebsGallery = /*#__PURE__*/function () {
         this.modal.setAttribute("aria-hidden", "false");
         this.modal.classList.add("active");
         this.nextFrame(function () {
-          if (_this4.destroyed || !_this4.isOpen) return;
-          _this4.updateImage();
-          _this4.modal.querySelector(".swg-close").focus({
+          if (_this5.destroyed || !_this5.isOpen) return;
+          _this5.updateImage();
+          _this5.modal.querySelector(".swg-close").focus({
             preventScroll: true
           });
         });
       } else {
         // Already open: treat as navigation to the requested index.
         this.updateImage();
+        if (wasClosing) {
+          this.modal.querySelector(".swg-close").focus({
+            preventScroll: true
+          });
+        }
       }
     }
   }, {
     key: "closeModal",
     value: function closeModal() {
-      var _this5 = this;
+      var _this6 = this;
       var _ref = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : {},
         _ref$immediate = _ref.immediate,
         immediate = _ref$immediate === void 0 ? false : _ref$immediate;
-      if (this.destroyed || !this.isOpen || this.isClosing) return;
+      if (this.destroyed || !this.isOpen) return;
+      var closeImmediately = immediate || prefersReducedMotion();
+      if (this.isClosing && !closeImmediately) return;
+
+      // Immediate closure must supersede an existing close transition, and
+      // pending image/navigation work must not survive closing or reopening.
+      this.clearTimers();
+      this.cancelAnimationFrames();
       var finalize = function finalize() {
-        _this5.closeTimer = null;
-        _this5.isClosing = false;
-        _this5.isOpen = false;
-        _this5.isAnimating = false;
-        if (activeGallery === _this5) {
+        _this6.closeTimer = null;
+        _this6.isClosing = false;
+        _this6.isOpen = false;
+        _this6.isAnimating = false;
+        if (activeGallery === _this6) {
           activeGallery = null;
         }
-        if (_this5.modal) {
-          _this5.modal.classList.remove("active");
-          _this5.modal.setAttribute("aria-hidden", "true");
-          if (_this5.modalImage) {
-            _this5.modalImage.classList.remove("slide-left", "slide-right");
+        if (_this6.modal) {
+          _this6.modal.classList.remove("active");
+          _this6.modal.setAttribute("aria-hidden", "true");
+          if (_this6.modalImage) {
+            _this6.modalImage.classList.remove("slide-left", "slide-right");
           }
         }
-        _this5.restoreBodyOverflow();
-        _this5.restoreFocus();
+        _this6.restoreBodyOverflow();
+        _this6.restoreFocus();
       };
-      if (immediate || prefersReducedMotion()) {
+      if (closeImmediately) {
         finalize();
         return;
       }
@@ -500,69 +539,70 @@ var SenangWebsGallery = /*#__PURE__*/function () {
   }, {
     key: "showPrevious",
     value: function showPrevious() {
-      var _this6 = this;
-      if (this.destroyed || !this.isOpen || this.isAnimating) return;
+      var _this7 = this;
+      if (this.destroyed || !this.isOpen || this.isClosing || this.isAnimating) return;
       var items = this.getItems();
       if (items.length <= 1) return;
       this.animateSlide("right", function () {
-        _this6.currentIndex = (_this6.currentIndex - 1 + items.length) % items.length;
-        _this6.updateImage();
+        _this7.currentIndex = (_this7.currentIndex - 1 + items.length) % items.length;
+        _this7.updateImage();
       });
     }
   }, {
     key: "showNext",
     value: function showNext() {
-      var _this7 = this;
-      if (this.destroyed || !this.isOpen || this.isAnimating) return;
+      var _this8 = this;
+      if (this.destroyed || !this.isOpen || this.isClosing || this.isAnimating) return;
       var items = this.getItems();
       if (items.length <= 1) return;
       this.animateSlide("left", function () {
-        _this7.currentIndex = (_this7.currentIndex + 1) % items.length;
-        _this7.updateImage();
+        _this8.currentIndex = (_this8.currentIndex + 1) % items.length;
+        _this8.updateImage();
       });
     }
   }, {
     key: "animateSlide",
     value: function animateSlide(direction, callback) {
-      var _this8 = this;
+      var _this9 = this;
       if (!this.modalImage) return;
       this.isAnimating = true;
       this.modalImage.classList.add("slide-".concat(direction));
       this.modalImage.style.opacity = "0";
       this.slideTimer = this.scheduleTimeout(function () {
-        _this8.slideTimer = null;
-        _this8.modalImage.classList.remove("slide-left", "slide-right");
+        _this9.slideTimer = null;
+        _this9.modalImage.classList.remove("slide-left", "slide-right");
         callback();
         // Slide transition state is decoupled from network loading (F06):
         // navigation is available again as soon as the new source is applied.
-        _this8.isAnimating = false;
+        _this9.isAnimating = false;
       }, this.getTransitionDuration());
     }
   }, {
     key: "retryCurrentImage",
     value: function retryCurrentImage() {
-      if (this.destroyed || !this.isOpen) return;
+      if (this.destroyed || !this.isOpen || this.isClosing) return;
       if (this.errorBox) this.errorBox.hidden = true;
       this.updateImage();
     }
   }, {
     key: "onImageLoad",
     value: function onImageLoad() {
-      var _this9 = this;
+      var _this0 = this;
+      if (this.destroyed || !this.isOpen || this.isClosing) return;
       if (!this.modalImage || !this.modalImage.getAttribute("src")) return;
       if (this.errorBox) this.errorBox.hidden = true;
       if (this.loader) this.loader.style.display = "none";
       this.modalImage.classList.remove("slide-left", "slide-right");
       this.nextFrame(function () {
-        if (_this9.destroyed || !_this9.modalImage) return;
-        _this9.modalImage.style.opacity = "1";
+        if (_this0.destroyed || !_this0.isOpen || _this0.isClosing || !_this0.modalImage) return;
+        _this0.modalImage.style.opacity = "1";
       });
     }
   }, {
     key: "onImageError",
     value: function onImageError() {
       if (this.loader) this.loader.style.display = "none";
-      if (!this.destroyed && this.isOpen) {
+      if (!this.destroyed && this.isOpen && !this.isClosing) {
         // Finalize visual state and surface a recoverable error (F06).
         if (this.modalImage) {
           this.modalImage.style.opacity = "0";
@@ -624,8 +664,8 @@ var SenangWebsGallery = /*#__PURE__*/function () {
       if (items.length <= 1) return;
       var current = this.getItemData(items[this.currentIndex]).src;
       var urls = new Set();
-      for (var _i = 0, _arr = [1, -1]; _i < _arr.length; _i++) {
-        var offset = _arr[_i];
+      for (var _i2 = 0, _arr2 = [1, -1]; _i2 < _arr2.length; _i2++) {
+        var offset = _arr2[_i2];
         var index = (this.currentIndex + offset + items.length) % items.length;
         var src = this.getItemData(items[index]).src;
         if (src && src !== current) {
@@ -681,9 +721,9 @@ var SenangWebsGallery = /*#__PURE__*/function () {
   }, {
     key: "scheduleTimeout",
     value: function scheduleTimeout(callback, delay) {
-      var _this0 = this;
+      var _this1 = this;
       var timer = setTimeout(function () {
-        if (_this0.destroyed) return;
+        if (_this1.destroyed) return;
         callback();
       }, delay);
       return timer;
@@ -691,16 +731,16 @@ var SenangWebsGallery = /*#__PURE__*/function () {
   }, {
     key: "nextFrame",
     value: function nextFrame(callback) {
-      var _this1 = this;
+      var _this10 = this;
       if (typeof requestAnimationFrame !== "function") {
         callback();
         return;
       }
       var id = requestAnimationFrame(function () {
-        _this1.rafIds = _this1.rafIds.filter(function (pending) {
+        _this10.rafIds = _this10.rafIds.filter(function (pending) {
           return pending !== id;
         });
-        if (_this1.destroyed) return;
+        if (_this10.destroyed) return;
         callback();
       });
       this.rafIds.push(id);
@@ -712,9 +752,18 @@ var SenangWebsGallery = /*#__PURE__*/function () {
         clearTimeout(this.closeTimer);
         this.closeTimer = null;
       }
+      this.cancelSlide();
+    }
+  }, {
+    key: "cancelSlide",
+    value: function cancelSlide() {
       if (this.slideTimer !== null) {
         clearTimeout(this.slideTimer);
         this.slideTimer = null;
+      }
+      this.isAnimating = false;
+      if (this.modalImage) {
+        this.modalImage.classList.remove("slide-left", "slide-right");
       }
     }
   }, {
@@ -760,9 +809,6 @@ function destroyAllGalleries() {
   Array.from(liveInstances).forEach(function (instance) {
     instance.destroy();
   });
-  if (typeof document !== "undefined" && document.body) {
-    document.body.style.overflow = "";
-  }
 }
 function setupAutoInit() {
   if (typeof document === "undefined") return;
