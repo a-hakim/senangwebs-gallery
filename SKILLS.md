@@ -1,7 +1,7 @@
 ---
 name: senangwebs-gallery
 description: Responsive, accessible modal image gallery/lightbox with captions, smooth transitions, keyboard and swipe navigation, and counter display.
-version: 1.3.13
+version: 1.3.14
 package: senangwebs-gallery
 ---
 
